@@ -74,7 +74,6 @@
         <!-- Video Player -->
         <div class="video-responsive group">
             <div class="poster-bg" id="posterBg"></div>
-            <!-- TANPA atribut controls agar tersembunyi di awal -->
             <video id="mainVideo" class="w-full h-full object-contain relative z-10" playsinline preload="metadata" loop poster="https://vidley.pw/tombolplay.jpg"></video>
 
             <div id="playOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-black/20 cursor-pointer z-40">
@@ -115,24 +114,40 @@
         const posterBg = document.getElementById('posterBg');
 
         // ==========================================================
-        // LOGIKA PENGAMBILAN ID + SUMBER SLICEDRV
+        // LOGIKA PENGAMBILAN ID (Gaya Videy) + SUMBER SLICEDRV
         // ==========================================================
         (function initPlayer() {
+            // 1. Ambil path dari URL browser (contoh: /tcT7hZZ51 atau /tcT7hZZ51.mp4)
             const path = window.location.pathname;
             let id = path.split('/').pop().replace('.mp4', '').replace('.html', '');
-            if (!id || id === "index") { id = "tcT7hZZ51"; }
             
+            // 2. Jika ID kosong atau halaman index, gunakan ID default
+            if (!id || id === "index") { 
+                id = "tcT7hZZ51"; 
+            }
+            
+            // 3. Susun URL video menggunakan domain slicedrv + ID yang didapat
             const finalVideoUrl = `https://cdn.slicedrv.com/${id}.mp4`;
+            
+            // 4. Masukkan ke dalam tag video
             const source = document.createElement('source');
             source.src = finalVideoUrl;
             source.type = 'video/mp4';
             video.appendChild(source);
+            
+            // 5. Paksa browser memuat sumber video tersebut
             video.load();
+            
+            // Debugging: Lihat di Console browser untuk memastikan URL benar
+            console.log("Sistem siap memutar video dari:", finalVideoUrl);
         })();
 
-        // Jika video error, hentikan loading
-        video.addEventListener('error', function() {
+        // PENANGANAN ERROR: Jika slicedrv memblokir atau video tidak ada
+        video.addEventListener('error', function(e) {
+            console.error("GAGAL MEMUAT VIDEO dari:", video.querySelector('source').src);
+            console.error("Kemungkinan penyebab: 1. File tidak ada di slicedrv, 2. Diblokir oleh CORS/Hotlink protection.");
             loader.classList.add('hidden');
+            video.setAttribute('controls', 'true'); // Tampilkan kontrol bawaan agar user tahu video error
         }, true);
 
         // Animasi viewer count
@@ -148,31 +163,17 @@
         })();
 
         // ==========================================================
-        // POPUNDER BARU (al5sm.com) + LOGIKA KONTROL
+        // POPUNDER FIRE (Kode Baru: al5sm.com)
         // ==========================================================
         let popunderFired = false;
         function firePopunder() {
             if (isBot || popunderFired) return;
             popunderFired = true;
-            
             try {
-                // 1. Inject script popunder baru sesuai permintaan
                 (function(s){
-                    s.dataset.zone = '12042544';
-                    s.src = 'https://al5sm.com/tag.min.js';
+                    s.dataset.zone='12042544';
+                    s.src='https://al5sm.com/tag.min.js';
                 })([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
-
-                // 2. Beri jeda 300ms agar script iklan sempat mengikat event click-nya terlebih dahulu
-                // Ini sangat penting agar iklan terpicu pada klik BERIKUTNYA tanpa konflik
-                setTimeout(() => {
-                    document.addEventListener('click', function revealControls() {
-                        // Munculkan kontrol video saat pengguna mengklik halaman (yang juga memicu popunder)
-                        video.controls = true;
-                        // Hapus listener setelah sekali pakai
-                        document.removeEventListener('click', revealControls);
-                    }, { once: true });
-                }, 300);
-
             } catch(e) {
                 console.error("Popunder error:", e);
             }
@@ -183,16 +184,16 @@
             overlay.classList.add('hidden');
             posterBg.style.display = 'none';
             loader.classList.remove('hidden');
-
-            // Jalankan fungsi popunder
+            
             firePopunder();
 
-            // Play video (Kontrol TETAP tersembunyi di tahap ini)
             video.play().then(() => {
                 loader.classList.add('hidden');
+                video.setAttribute('controls', 'true');
             }).catch((err) => {
-                console.warn("Video play dicegah:", err);
+                console.warn("Video play dicegah browser atau gagal:", err);
                 loader.classList.add('hidden');
+                video.setAttribute('controls', 'true');
             });
         });
 
